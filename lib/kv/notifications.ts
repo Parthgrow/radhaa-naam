@@ -1,6 +1,6 @@
 import { v4 as uuid } from "uuid";
 import { kv } from "./client";
-import type { Notification } from "./types";
+import type { Notification, NotificationType } from "./types";
 
 const PROJECT_PREFIX = "radha";
 
@@ -18,7 +18,7 @@ function getUserUnreadNotificationsKey(userId: string): string {
 
 export async function createNotification(
   userId: string,
-  type: "friend_request_received" | "friend_request_accepted",
+  type: NotificationType,
   relatedEntityId: string,
   relatedUserId: string
 ): Promise<Notification | null> {

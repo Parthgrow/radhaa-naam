@@ -20,6 +20,8 @@ export default function FriendsSheet({ open, onClose }: Props) {
   const [searchInput, setSearchInput] = useState("");
   const [searchError, setSearchError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState("");
 
   const loadData = async () => {
     setLoading(true);
@@ -80,11 +82,55 @@ export default function FriendsSheet({ open, onClose }: Props) {
     }
   };
 
+  const loadInviteLink = async () => {
+    if (inviteLink) return;
+    try {
+      const res = await fetch("/api/friends/invite");
+      if (res.ok) {
+        const { code } = await res.json();
+        setInviteLink(`${window.location.origin}/invite/${code}`);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   useEffect(() => {
     if (open) {
       loadData();
+      loadInviteLink();
     }
   }, [open]);
+
+  const handleShareInvite = async () => {
+    if (!inviteLink) return;
+    const shareData = {
+      title: "Radhe Radhe — Naam Jaap",
+      text: "Join my Saangh and let's do naam jaap together 🙏",
+      url: inviteLink,
+    };
+    try {
+      if (navigator.share) {
+        await navigator.share(shareData);
+        return;
+      }
+    } catch (e) {
+      // User cancelled the share sheet — nothing to do.
+      if ((e as Error).name === "AbortError") return;
+    }
+    await handleCopyInvite();
+  };
+
+  const handleCopyInvite = async () => {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setInviteStatus("Link copied");
+    } catch {
+      setInviteStatus("Couldn't copy — select the link above");
+    }
+    setTimeout(() => setInviteStatus(""), 2500);
+  };
 
   const handleAddFriend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -234,6 +280,34 @@ export default function FriendsSheet({ open, onClose }: Props) {
             </div>
           </Section>
         )}
+
+        <Section title="Invite with a link">
+          <p className="text-xs text-muted">
+            Anyone who opens this link and accepts becomes your friend.
+          </p>
+          <div className="rounded-lg bg-surface ring-1 ring-ring/40 px-3 py-2 text-xs text-foreground break-all select-all">
+            {inviteLink ?? "Loading…"}
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={handleShareInvite}
+              disabled={!inviteLink}
+              className="flex-1 rounded-lg bg-primary px-3 py-2 text-sm text-white disabled:bg-muted"
+            >
+              Share link
+            </button>
+            <button
+              onClick={handleCopyInvite}
+              disabled={!inviteLink}
+              className="rounded-lg bg-surface ring-1 ring-ring/40 px-3 py-2 text-sm text-foreground disabled:opacity-60"
+            >
+              Copy
+            </button>
+          </div>
+          {inviteStatus && (
+            <div className="text-xs text-primary">{inviteStatus}</div>
+          )}
+        </Section>
 
         <Section title="Add Friend">
           <form onSubmit={handleAddFriend} className="flex gap-2">
