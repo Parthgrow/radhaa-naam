@@ -62,10 +62,15 @@ export interface UserSettings {
   updatedAt: string;
 }
 
+export type NotificationType =
+  | "friend_request_received"
+  | "friend_request_accepted"
+  | "friend_invite_accepted";
+
 export interface Notification {
   id: string;
   userId: string;
-  type: "friend_request_received" | "friend_request_accepted";
+  type: NotificationType;
   relatedEntityId: string;
   relatedUserId: string;
   read: boolean;

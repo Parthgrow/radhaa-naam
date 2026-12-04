@@ -72,6 +72,8 @@ export default function NotificationCenter({ open, onClose }: Props) {
       return `${notif.relatedUserName} sent you a friend request`;
     } else if (notif.type === "friend_request_accepted") {
       return `${notif.relatedUserName} accepted your friend request`;
+    } else if (notif.type === "friend_invite_accepted") {
+      return `${notif.relatedUserName} joined your Saangh via your invite link`;
     }
     return "You have a new notification";
   };

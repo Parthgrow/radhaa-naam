@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { v4 as uuid } from "uuid";
 import { kv } from "./client";
 import type { FriendRequest, User } from "./types";
@@ -20,6 +21,88 @@ function getPendingIncomingKey(userId: string): string {
 
 function getPendingOutgoingKey(userId: string): string {
   return `${PROJECT_PREFIX}:pending:outgoing:${userId}`;
+}
+
+// Invite links: each user has one stable, unguessable code.
+// radha:invite:<code> -> userId   and   radha:invitecode:<userId> -> code
+function getInviteKey(code: string): string {
+  return `${PROJECT_PREFIX}:invite:${code}`;
+}
+
+function getInviteCodeKey(userId: string): string {
+  return `${PROJECT_PREFIX}:invitecode:${userId}`;
+}
+
+export async function getOrCreateInviteCode(userId: string): Promise<string> {
+  const existing = await kv.get<string>(getInviteCodeKey(userId));
+  if (existing) return existing;
+
+  const code = randomBytes(9).toString("base64url"); // 12 url-safe chars
+  await kv.set(getInviteKey(code), userId);
+  // nx guards against two concurrent first requests each minting a code.
+  const claimed = await kv.set(getInviteCodeKey(userId), code, { nx: true });
+  if (!claimed) {
+    await kv.del(getInviteKey(code));
+    const winner = await kv.get<string>(getInviteCodeKey(userId));
+    if (winner) return winner;
+    throw new Error("Failed to create invite code");
+  }
+  return code;
+}
+
+export async function findUserByInviteCode(code: string): Promise<User | null> {
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(code)) return null;
+  const userId = await kv.get<string>(getInviteKey(code));
+  if (!userId) return null;
+  return getUser(userId);
+}
+
+export type InviteAcceptStatus = "added" | "already_friends" | "self" | "invalid";
+
+/**
+ * Accept an invite link: the inviter consented by sharing the link, so the
+ * two users become friends directly (no pending request step). Any pending
+ * requests between them in either direction are cleared.
+ */
+export async function acceptInvite(
+  code: string,
+  userId: string
+): Promise<{ status: InviteAcceptStatus; inviter: User | null }> {
+  const inviter = await findUserByInviteCode(code);
+  if (!inviter) return { status: "invalid", inviter: null };
+  if (inviter.id === userId) return { status: "self", inviter };
+
+  const alreadyFriends = await kv.sismember(getFriendsKey(userId), inviter.id);
+  if (alreadyFriends) return { status: "already_friends", inviter };
+
+  await clearPendingBetween(userId, inviter.id);
+
+  await kv.sadd(getFriendsKey(userId), inviter.id);
+  await kv.sadd(getFriendsKey(inviter.id), userId);
+
+  await createNotification(inviter.id, "friend_invite_accepted", code, userId);
+
+  return { status: "added", inviter };
+}
+
+async function clearPendingBetween(a: string, b: string): Promise<void> {
+  const ids = new Set([
+    ...(await kv.smembers<string[]>(getPendingOutgoingKey(a))),
+    ...(await kv.smembers<string[]>(getPendingIncomingKey(a))),
+  ]);
+
+  for (const reqId of ids) {
+    const req = await kv.get<FriendRequest>(getFriendRequestKey(reqId));
+    if (!req) continue;
+    const between =
+      (req.fromUserId === a && req.toUserId === b) ||
+      (req.fromUserId === b && req.toUserId === a);
+    if (!between) continue;
+
+    await kv.del(getFriendRequestKey(reqId));
+    await kv.srem(getPendingOutgoingKey(req.fromUserId), reqId);
+    await kv.srem(getPendingIncomingKey(req.toUserId), reqId);
+  }
 }
 
 export async function sendFriendRequest(
