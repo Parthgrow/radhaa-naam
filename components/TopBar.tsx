@@ -8,6 +8,7 @@ import AddJaapsSheet from "./AddJaapsSheet";
 import FriendsSheet from "./FriendsSheet";
 import NotificationCenter from "./NotificationCenter";
 import UserProfile from "./UserProfile";
+import ShareCard from "./share/ShareCard";
 
 export default function TopBar() {
   const { resetBead } = useJaapCount();
@@ -16,6 +17,7 @@ export default function TopBar() {
   const [addOpen, setAddOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
@@ -55,6 +57,9 @@ export default function TopBar() {
           <IconBtn onClick={() => setHistoryOpen(true)} label="History">
             <CalendarIcon />
           </IconBtn>
+          <IconBtn onClick={() => setShareOpen(true)} label="Share a quote">
+            <ShareIcon />
+          </IconBtn>
           {session && (
             <>
               <div className="relative">
@@ -82,6 +87,7 @@ export default function TopBar() {
       <AddJaapsSheet open={addOpen} onClose={() => setAddOpen(false)} />
       <FriendsSheet open={friendsOpen} onClose={() => setFriendsOpen(false)} />
       <NotificationCenter open={notificationsOpen} onClose={() => setNotificationsOpen(false)} />
+      {shareOpen && <ShareCard onClose={() => setShareOpen(false)} />}
     </>
   );
 }
@@ -177,6 +183,20 @@ function PeopleIcon() {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   );
